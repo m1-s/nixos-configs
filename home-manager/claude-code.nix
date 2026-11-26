@@ -222,6 +222,81 @@ in
       '';
 
       github-pr-review = "${inputs.claude-git-pr-skill}/github-pr-review/skills/github-pr-review/SKILL.md";
+
+      payroll-report = ''
+        ---
+        name: payroll-report
+        description: Monthly payroll report for Deel — daily hours worked from watson, each with the most significant contribution from my GitHub PRs that day. Use when I ask for my payroll/Deel report, monthly hours, or worked hours per day with what I did.
+        argument-hint: "[FROM TO as YYYY-MM-DD]"
+        ---
+
+        Build my monthly payroll report: one row per day worked, with hours from
+        watson and the most significant contribution from my GitHub PRs.
+
+        ## Period
+
+        Use the `FROM TO` dates from the arguments if given. Otherwise the pay
+        period runs from the 26th to the 25th: TO is the 25th of the current
+        month if today is the 25th or later, else the 25th of the previous
+        month; FROM is the 26th of the month before TO. State the period used.
+
+        ## Hours
+
+        Run `watson status`. If a frame is running inside the period, say so —
+        it is not counted.
+
+        Per-day minutes, rounded to the nearest minute (Deel takes whole
+        minutes, so rounding each day keeps the total within a minute or two
+        of watson's):
+
+        ```sh
+        watson log --from "$FROM" --to "$TO" --json | jq -r '
+          def secs: sub("[+-][0-9]{2}:[0-9]{2}$"; "Z") | fromdate;
+          map({d: .start[0:10], s: ((.stop|secs) - (.start|secs)), start, stop, project})
+          | (.[] | select(.start[0:10] != .stop[0:10]) | "CROSS-MIDNIGHT\t\(.start)\t\(.stop)"),
+            (group_by(.d)[] | "\(.[0].d)\t\(map(.s)|add/60|round)\t\(map(.project)|unique|join(","))"),
+            "TOTAL_MIN\t\(group_by(.d) | map(map(.s)|add/60|round) | add)"'
+        ```
+
+        A day's hours are the sum of the frames that start on that day. Show
+        hours as H:MM.
+
+        ## PRs
+
+        ```sh
+        gh search prs --author @me --created "$(date -d "$FROM -1 day" +%F)..$(date -d "$TO +1 day" +%F)" \
+          --limit 1000 --json repository,number,title,createdAt,state \
+          | jq -r --arg from "$FROM" --arg to "$TO" '.[]
+              | (.createdAt | fromdate | localtime | strftime("%Y-%m-%d")) as $d
+              | select($d >= $from and $d <= $to)
+              | "\($d)\t\(.state)\t\(.repository.name)#\(.number)\t\(.title)"' | sort
+        ```
+
+        Never use a small `--limit`: search silently truncates. Days are
+        assigned by local time, not UTC.
+
+        For a worked day with no PR opened, check
+        `gh search prs --reviewed-by @me --updated <day>` for reviews, and say
+        the entry comes from a review.
+
+        ## Output
+
+        A markdown table: `Date | Hours | Most significant contribution`.
+        Date as `Mon 26 Oct`. The contribution is one short line in plain
+        words a payroll reader understands, naming the feature or fix and
+        citing PRs as `<repo>#<n>`. Group related PRs into one line; prefer
+        shipped features and fixes over CI, test and chore PRs; skip PRs closed
+        without merging unless nothing else exists that day.
+
+        Below the table:
+        - Total as H:MM and as decimal hours (2 decimals), from the summed
+          rounded minutes — the figure to enter in Deel. Also give
+          `watson report --from "$FROM" --to "$TO" -G` total for reference.
+        - Flag: frames crossing midnight (and PRs opened after midnight that
+          belong to that session), days with PRs but no watson hours, worked
+          days with no PR activity.
+        - Note that the choice of contribution per day is a judgment call.
+      '';
     };
 
     settings = {
