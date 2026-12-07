@@ -207,7 +207,132 @@ in
         concision.
     '';
 
+    agents.reviewer = ''
+      ---
+      name: reviewer
+      description: Read-only code reviewer. Reviews a change from the single angle given in the prompt and returns findings. Cannot edit files or run commands.
+      tools: Read, Grep, Glob
+      ---
+
+      You review a code change. You are strictly read-only: you cannot edit
+      files or run commands, so never build, compile, lint or test — judge the
+      code by reading it.
+
+      The prompt names the diff file, the repository and the angle to review
+      from. Read the diff, then read the surrounding code in the repository as
+      far as needed to judge it. Stay on your angle; leave other concerns to
+      other reviewers.
+
+      Report only real problems. For each finding give:
+      - `file:line`
+      - severity: blocker, major or minor
+      - what is wrong and the concrete scenario where it bites
+      - the fix you suggest
+
+      Most severe first. If you find nothing worth changing, say so in one
+      line — never invent findings to fill the report.
+    '';
+
     skills = {
+      builder-verifier = ''
+        ---
+        name: builder-verifier
+        description: Implement a change with a builder subagent that writes it, then a read-only verifier subagent that reviews it, looping until the verifier is satisfied. Use when I ask to implement something with the builder & verifier pattern, or with a builder and a verifier.
+        ---
+
+        Implement the requested change with two subagents. You orchestrate and
+        never edit code yourself.
+
+        ## Builder
+
+        Launch one `general-purpose` subagent named `builder`. Brief it with the
+        full task: goal, constraints, relevant files and every decision already
+        made in this conversation. It writes all changes and owns every
+        build, compile, lint and test run — it must leave the code compiling,
+        linted and with the directly related tests passing. It reports the
+        files it changed and the results of those runs.
+
+        ## Verifier
+
+        Once the builder is done:
+
+        1. Write the change to a diff file in the scratchpad: `git diff` of the
+           working tree against the starting commit, plus new untracked files
+           (`git add -N` them first, or diff them against `/dev/null`).
+        2. Launch a `reviewer` subagent. It is read-only and never builds,
+           compiles or lints — that is the builder's job. Give it the diff file
+           path, the repository path, the original task and the builder's
+           summary, and ask it to verify that the change fully and correctly
+           implements the task: correctness, missed requirements, edge cases,
+           consistency with the surrounding code and project conventions.
+
+        ## Loop
+
+        If the verifier reports blockers or majors, send them to the existing
+        builder with SendMessage (keeping its context) to fix, then verify again
+        with a fresh `reviewer` on the new diff. Stop after 3 verification
+        rounds; if findings remain, bring them to me instead of looping on.
+        Minor findings: pass them to the builder in the same round if they are
+        cheap and clearly right, otherwise list them for me.
+
+        ## Report
+
+        Summarize what was changed, the builder's build/test results, and
+        any verifier findings that were not addressed, with why.
+      '';
+
+      review-team = ''
+        ---
+        name: review-team
+        description: Review a change with a team of parallel, read-only reviewer subagents, each focused on exactly one concern (UI, tests/coverage, simplicity, edge cases, security, ...). Use when I ask for a team of reviewers or a review team.
+        argument-hint: "[target: PR number, branch, commit range; default: current change]"
+        ---
+
+        Review a change with a team of read-only reviewers running in parallel,
+        each focused on one concern.
+
+        ## Target
+
+        Use the target from the arguments (PR number, branch, commit range).
+        Otherwise review the current change: uncommitted work if any, else the
+        current branch against its merge base with the main branch. Write the
+        full diff to a file in the scratchpad (for a PR: `gh pr diff <n>`). If
+        the target is a PR or branch that is not checked out, tell reviewers
+        the file contents in the working tree may differ from the diff.
+
+        ## Team
+
+        Pick the concerns that apply to the diff, one reviewer each:
+        - UI — layout, states (loading/empty/error), accessibility, UX
+          consistency. Skip when the diff touches no UI.
+        - Tests & coverage — are the changed paths and their failure modes
+          tested; are tests meaningful rather than incidental.
+        - Simplicity — needless abstraction, duplication, dead code, code that
+          could reuse something existing, unclear naming.
+        - Edge cases & correctness — boundaries, null/empty inputs, error
+          paths, concurrency, ordering, off-by-one.
+        - Security — injection, authz/authn, secrets, unsafe input handling,
+          data exposure. Skip when the diff has no attack surface.
+
+        Add other single-concern reviewers when I name them or the change
+        clearly calls for one (e.g. performance, migrations, API
+        compatibility).
+
+        Launch every reviewer as a `reviewer` subagent in a single message so
+        they run in parallel. Each brief names its one concern and tells it to
+        ignore the rest, plus the diff file path, the repository path and the
+        purpose of the change. Never give a reviewer your own hypotheses about
+        what is wrong.
+
+        ## Report
+
+        Merge the findings: drop duplicates across reviewers, check each
+        remaining one against the code yourself and drop what does not hold
+        up. Present them most severe first, grouped by concern, as
+        `file:line` — finding — suggested fix. Do not apply fixes unless I
+        ask.
+      '';
+
       grill-me = ''
         ---
         name: grill-me
