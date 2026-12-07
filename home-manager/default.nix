@@ -55,8 +55,8 @@ in
         };
         refresher.refreshInterval = 60;
         # delta picks both its diff backgrounds and its syntax theme from this
-        git.pagers = [
-          { pager = "delta ${if config.theme.dark then "--dark" else "--light"} --paging=never"; }
+        git.diffRenderers = [
+          { command = "delta ${if config.theme.dark then "--dark" else "--light"} --paging=never"; }
         ];
       };
     };
