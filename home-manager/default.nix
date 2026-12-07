@@ -20,13 +20,14 @@ in
   ];
 
   home.shellAliases = rec {
-    nrs = "sudo nixos-rebuild switch --flake ${configDir} --log-format internal-json -v |& nom --json && exec zsh";
-    nrt = "sudo nixos-rebuild test --flake ${configDir} && exec zsh";
+    nrs = "sudo nixos-rebuild switch --flake ${configDir} --log-format internal-json |& nom --json && exec zsh";
+    nrt = "sudo nixos-rebuild test --flake ${configDir} --log-format internal-json |& nom --json && exec zsh";
     nru = "nix flake update --flake ${configDir} && ${nrs}";
     gacp = "gaa && gcn! && gpf";
     cat = "bat --paging=never --style=header,grid,header-filesize,header";
     ndr = "nix-direnv-reload";
-    nix-shell = "nix-shell --run zsh";
+    nix-build = "nom-build";
+    nix-shell = "nom-shell --run zsh";
     fb = "feedback -- ";
     gpb = "git fetch -p && for branch in $(git for-each-ref --format '%(refname) %(upstream:track)' refs/heads | awk '$2 == \"[gone]\" {sub(\"refs/heads/\", \"\", $1); print $1}'); do git branch -D $branch; done";
     wss = "watson start supercede";
@@ -73,6 +74,7 @@ in
       initContent = pkgs.lib.mkOrder 550 ''
         fpath+="/etc/profiles/per-user/maksim/share/zsh/site-functions"
         gbdr(){ git branch -D $1; git push -d origin $1 }
+        nix(){ if [[ -t 1 && ( $1 == build || $1 == shell || $1 == develop ) ]]; then nom "$@"; else command nix "$@"; fi }
       '';
       oh-my-zsh = {
         enable = true;
