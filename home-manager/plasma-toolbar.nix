@@ -120,27 +120,6 @@ in
             };
           }
           {
-            name = "org.kde.plasma.systemmonitor.diskactivity";
-            config = {
-              CurrentPreset = "org.kde.plasma.systemmonitor";
-              popupHeight = 234;
-              popupWidth = 244;
-              Appearance = {
-                chartFace = "org.kde.ksysguard.linechart";
-                title = "Disk Throughput";
-                updateRateLimit = 1500;
-              };
-              SensorColors = {
-                "disk/all/read" = "61,174,233";
-                "disk/all/write" = "233,120,61";
-              };
-              Sensors.highPrioritySensorIds = sensorIds [
-                "disk/all/read"
-                "disk/all/write"
-              ];
-            };
-          }
-          {
             name = "org.kde.plasma.systemmonitor.memory";
             config = {
               CurrentPreset = "org.kde.plasma.systemmonitor";
