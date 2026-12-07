@@ -4,6 +4,10 @@ let
   # the systemmonitor applet stores sensor ids as a json array *string*, not
   # as a kconfig list
   sensorIds = ids: "[${lib.concatMapStringsSep ", " (id: "\"${id}\"") ids}]";
+
+  # root ext4 fs; disk/all/usedPercent reports nothing since root shows up
+  # twice (luks + ext4 uuid)
+  rootDisk = "disk/898c6aee-5669-4d4e-97f3-5639f25206f1";
 in
 {
   programs.plasma = {
@@ -163,9 +167,9 @@ in
                 "disk/all/usedPercent" = "233,120,61";
               };
               Sensors = {
-                highPrioritySensorIds = sensorIds [ "disk/all/usedPercent" ];
-                lowPrioritySensorIds = sensorIds [ "disk/all/total" ];
-                totalSensors = sensorIds [ "disk/all/usedPercent" ];
+                highPrioritySensorIds = sensorIds [ "${rootDisk}/usedPercent" ];
+                lowPrioritySensorIds = sensorIds [ "${rootDisk}/total" ];
+                totalSensors = sensorIds [ "${rootDisk}/usedPercent" ];
               };
               "FaceGrid/Appearance" = {
                 chartFace = "org.kde.ksysguard.linechart";
@@ -177,7 +181,7 @@ in
                 "disk/898c6aee-5669-4d4e-97f3-5639f25206f1/usedPercent" = "61,174,233";
                 "disk/all/usedPercent" = "233,120,61";
               };
-              "FaceGrid/Sensors".highPrioritySensorIds = sensorIds [ "disk/all/usedPercent" ];
+              "FaceGrid/Sensors".highPrioritySensorIds = sensorIds [ "${rootDisk}/usedPercent" ];
             };
           }
           {
