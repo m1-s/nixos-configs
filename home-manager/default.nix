@@ -194,7 +194,6 @@ in
     vimgolf
     vimv
     vlc
-    vscodium
     watson
     websocat
     wget
