@@ -2,7 +2,7 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-Personal NixOS flake managing two hosts via NixOS + home-manager. Pinned to the `nixos-26.05` channel.
+Personal NixOS flake managing two hosts via NixOS + home-manager. Pinned to the `nixos-26.11` channel.
 
 ## Commands
 
