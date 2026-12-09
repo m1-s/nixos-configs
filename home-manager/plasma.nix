@@ -45,7 +45,13 @@ in
     };
     Service = {
       Type = "oneshot";
-      ExecStartPre = "-${pkgs.kdePackages.kservice}/bin/kbuildsycoca6 --noincremental";
+      # nixos' rebuildSycoca deletes the caches while installPackages briefly
+      # empties ~/.nix-profile; running kde processes rebuild them in that gap
+      # and lose every user app. drop them again now that the profile is back.
+      ExecStartPre = [
+        "${pkgs.bash}/bin/bash -c 'rm -f %C/ksycoca6_*'"
+        "-${pkgs.kdePackages.kservice}/bin/kbuildsycoca6 --noincremental"
+      ];
       ExecStart = "${config.xdg.dataHome}/plasma-manager/run_all.sh";
     };
   };
